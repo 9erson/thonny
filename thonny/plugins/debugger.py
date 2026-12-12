@@ -1223,6 +1223,9 @@ def _handle_toplevel_response(msg):
     if _current_debugger is not None:
         _current_debugger.close()
         _current_debugger = None
+        from thonny.debug_temp import manager
+
+        manager.finish()
 
     _update_run_or_resume_button()
 

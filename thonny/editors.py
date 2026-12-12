@@ -646,6 +646,9 @@ class Editor(BaseEditor):
         self.containing_notebook.select(self)
 
     def close(self):
+        from thonny.debug_temp import manager
+
+        manager.close_editor(self)
         self._disconnect_from_language_servers()
         self.destroy()
 
@@ -1402,6 +1405,13 @@ class EditorNotebook(CustomNotebook):
         uri = ensure_uri(path_or_uri)
 
         if is_local_uri(uri):
+            from thonny.debug_temp import manager
+
+            temp_editor = manager.editor_for_path(uri_to_target_path(uri))
+            if temp_editor is not None:
+                return temp_editor
+
+        if is_local_uri(uri):
             path = uri_to_target_path(uri)
             if os.path.isfile(path_or_uri):
                 path = normpath_with_actual_case(os.path.abspath(path))
@@ -1533,10 +1543,17 @@ def get_current_breakpoints():
     result = {}
 
     for editor in get_workbench().get_editor_notebook().get_all_editors():
-        if editor.is_local():
+        if editor.is_local() or editor.is_untitled():
             linenos = editor.get_code_view().get_breakpoint_line_numbers()
             if linenos:
-                result[editor.get_target_path()] = linenos
+                if editor.is_untitled():
+                    from thonny.debug_temp import manager
+
+                    path = manager.path_for_editor(editor)
+                else:
+                    path = editor.get_target_path()
+                if path:
+                    result[path] = linenos
 
     return result
 

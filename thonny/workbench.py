@@ -2996,6 +2996,9 @@ class Workbench(tk.Tk):
             return
 
         self._closing = True
+        from thonny.debug_temp import manager
+
+        manager.close()
         self.shut_down_language_servers()
         try:
             from thonny.plugins import replayer

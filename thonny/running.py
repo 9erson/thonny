@@ -143,6 +143,9 @@ BASE_MODULES = [
 
 class Runner:
     def __init__(self) -> None:
+        from thonny.debug_temp import manager
+
+        get_workbench().bind("BackendTerminated", lambda event: manager.finish(), True)
         get_workbench().set_default("run.allow_running_unnamed_programs", True)
         get_workbench().set_default("run.auto_cd", True)
         get_workbench().set_default("run.warn_module_shadowing", True)
@@ -451,7 +454,9 @@ class Runner:
         working_directory: Optional[str],
         command_name: str = "Run",
     ) -> None:
-        rel_filename = universal_relpath(script_path, working_directory)
+        rel_filename = (
+            universal_relpath(script_path, working_directory) if working_directory else script_path
+        )
         cmd_parts = ["%" + command_name, rel_filename] + args
         cmd_line = construct_cmd_line(cmd_parts, [EDITOR_CONTENT_TOKEN])
 
@@ -516,6 +521,32 @@ class Runner:
 
         editor = get_workbench().get_editor_notebook().get_current_editor()
         if not editor:
+            return
+
+        from thonny.plugins.cpython_frontend.cp_front import LocalCPythonProxy
+
+        if (
+            editor.is_untitled()
+            and command_name in ("Debug", "FastDebug")
+            and isinstance(self._proxy, LocalCPythonProxy)
+            and get_workbench().get_option("run.allow_running_unnamed_programs")
+        ):
+            from thonny.debug_temp import manager
+
+            try:
+                path = manager.write(editor)
+            except (OSError, UnicodeError):
+                logger.exception("Could not create temporary debug file")
+                messagebox.showerror(
+                    tr("Error"),
+                    tr("Could not create temporary file for debugging."),
+                    master=get_workbench(),
+                )
+                return
+            get_workbench().set_status_message(tr("Debugging unsaved editor (temporary copy)"))
+            self.execute_script(
+                path, self._get_active_arguments(), self._proxy.get_cwd(), command_name
+            )
             return
 
         UNTITLED = f"{UNTITLED_URI_SCHEME}:0"
